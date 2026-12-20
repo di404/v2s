@@ -137,7 +137,15 @@ struct SettingsView: View {
                 }
                 settingsCard {
                     sectionHeader(model.localized(.languages), icon: "globe")
-                    SettingsControlRow(label: model.localized(.defaultInputLanguage)) {
+                    SubtitleTaskPicker(
+                        interfaceLanguageID: model.resolvedInterfaceLanguageID,
+                        selection: model.subtitleTaskSelectionBinding
+                    )
+                    .disabled(model.isLanguagePairLocked)
+                    Divider()
+                    SettingsControlRow(label: model.localized(
+                        model.subtitleTask == .transcribe ? .captionLanguage : .defaultInputLanguage
+                    )) {
                         CommonLanguageMenuPicker(
                             interfaceLanguageID: model.resolvedInterfaceLanguageID,
                             options: model.speechLanguageOptions,
@@ -151,14 +159,16 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Divider()
-                    SettingsControlRow(label: model.localized(.defaultSubtitleLanguage)) {
-                        CommonLanguageMenuPicker(
-                            interfaceLanguageID: model.resolvedInterfaceLanguageID,
-                            options: model.translationLanguageOptions,
-                            selection: model.outputLanguageSelectionBinding
-                        )
-                        .disabled(model.isLanguagePairLocked)
+                    if model.subtitleTask == .translate {
+                        Divider()
+                        SettingsControlRow(label: model.localized(.defaultSubtitleLanguage)) {
+                            CommonLanguageMenuPicker(
+                                interfaceLanguageID: model.resolvedInterfaceLanguageID,
+                                options: model.translationLanguageOptions,
+                                selection: model.outputLanguageSelectionBinding
+                            )
+                            .disabled(model.isLanguagePairLocked)
+                        }
                     }
                     Divider()
                     SettingsControlRow(label: model.localized(.subtitleMode)) {
@@ -176,12 +186,14 @@ struct SettingsView: View {
                             .help(model.localized(.subtitleModeHelp))
                         }
                     }
-                    Divider()
-                    SettingsControlRow(label: model.localized(.subtitleDisplay)) {
-                        SubtitleDisplayModeMenuPicker(
-                            interfaceLanguageID: model.resolvedInterfaceLanguageID,
-                            selection: model.subtitleDisplayModeSelectionBinding
-                        )
+                    if model.subtitleTask == .translate {
+                        Divider()
+                        SettingsControlRow(label: model.localized(.subtitleDisplay)) {
+                            SubtitleDisplayModeMenuPicker(
+                                interfaceLanguageID: model.resolvedInterfaceLanguageID,
+                                selection: model.subtitleDisplayModeSelectionBinding
+                            )
+                        }
                     }
                     LanguageResourcesFooter(model: model)
                 }
@@ -535,17 +547,19 @@ struct SettingsView: View {
                         )
                         .disabled(model.isLanguagePairLocked)
                     }
-                    SettingsControlRow(label: model.localized(.subtitleLanguage)) {
-                        DefaultableLanguageMenuPicker(
-                            interfaceLanguageID: model.resolvedInterfaceLanguageID,
-                            options: model.translationLanguageOptions,
-                            defaultTitle: model.localized(
-                                .useDefaultFormat,
-                                model.languageName(for: model.outputLanguageID)
-                            ),
-                            selection: sourceOutputLanguageBinding(for: source)
-                        )
-                        .disabled(model.isLanguagePairLocked)
+                    if model.subtitleTask == .translate {
+                        SettingsControlRow(label: model.localized(.subtitleLanguage)) {
+                            DefaultableLanguageMenuPicker(
+                                interfaceLanguageID: model.resolvedInterfaceLanguageID,
+                                options: model.translationLanguageOptions,
+                                defaultTitle: model.localized(
+                                    .useDefaultFormat,
+                                    model.languageName(for: model.outputLanguageID)
+                                ),
+                                selection: sourceOutputLanguageBinding(for: source)
+                            )
+                            .disabled(model.isLanguagePairLocked)
+                        }
                     }
                 }
             }

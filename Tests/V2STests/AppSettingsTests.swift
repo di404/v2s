@@ -66,6 +66,68 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(decoded.glossary, ["CEO": "Chief Executive Officer"])
     }
 
+    func testSubtitleTaskDefaultsToTranslateForSettingsSavedBeforeTasksExisted() throws {
+        let json = """
+        { "inputLanguageID": "ja", "outputLanguageID": "zh-Hans" }
+        """
+
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+
+        XCTAssertEqual(settings.subtitleTask, .translate)
+        XCTAssertTrue(settings.subtitleTaskProfiles.isEmpty)
+    }
+
+    func testSubtitleTaskProfilesRoundTrip() throws {
+        let translate = SubtitleTaskProfile(
+            inputLanguageID: "ja",
+            outputLanguageID: "zh-Hans",
+            subtitleDisplayMode: .both,
+            sourceLanguageOverrides: ["app-1": "en"]
+        )
+        let settings = AppSettings(
+            selectedSourceID: nil,
+            inputLanguageID: "zh-Hans",
+            outputLanguageID: "zh-Hans",
+            interfaceLanguageID: nil,
+            overlayStyle: .default,
+            subtitleMode: .balanced,
+            subtitleDisplayMode: .originalOnly,
+            glossary: [:],
+            subtitleTask: .transcribe,
+            subtitleTaskProfiles: [.translate: translate]
+        )
+
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+
+        XCTAssertEqual(decoded.subtitleTask, .transcribe)
+        XCTAssertEqual(decoded.subtitleTaskProfiles, [.translate: translate])
+    }
+
+    func testCaptionsOnlyProfileNeverTranslates() {
+        let profile = SubtitleTaskProfile(
+            inputLanguageID: "zh-Hans",
+            outputLanguageID: "en",
+            subtitleDisplayMode: .both,
+            sourceLanguageOverrides: ["app-1": "ja"],
+            sourceOutputLanguageOverrides: ["app-1": "en"]
+        ).normalized(for: .transcribe)
+
+        XCTAssertEqual(profile.outputLanguageID, "zh-Hans")
+        XCTAssertEqual(profile.subtitleDisplayMode, .originalOnly)
+        XCTAssertEqual(profile.sourceLanguageOverrides, ["app-1": "ja"])
+        XCTAssertTrue(profile.sourceOutputLanguageOverrides.isEmpty)
+    }
+
+    func testFirstCaptionsOnlyProfileCaptionsInTheTranslationLanguage() {
+        let translate = SubtitleTaskProfile(inputLanguageID: "ja", outputLanguageID: "zh-Hans", subtitleDisplayMode: .both)
+
+        let captions = SubtitleTaskProfile.defaultTranscribe(from: translate)
+
+        XCTAssertEqual(captions.inputLanguageID, "zh-Hans")
+        XCTAssertEqual(captions.outputLanguageID, "zh-Hans")
+        XCTAssertEqual(captions.subtitleDisplayMode, .originalOnly)
+    }
+
     func testInvisibleInRecordingDefaultsToOffForSettingsSavedBeforeTheToggleExisted() throws {
         let json = """
         {

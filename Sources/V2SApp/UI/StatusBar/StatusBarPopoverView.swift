@@ -63,6 +63,13 @@ struct StatusBarPopoverView: View {
                         .background(.fill.tertiary, in: Capsule())
                 }
             }
+            SubtitleTaskPicker(
+                interfaceLanguageID: model.resolvedInterfaceLanguageID,
+                selection: model.subtitleTaskSelectionBinding
+            )
+            .fixedSize()
+            .frame(maxWidth: .infinity)
+            .disabled(model.isLanguagePairLocked)
             Button {
                 model.toggleSession()
             } label: {
@@ -105,7 +112,9 @@ struct StatusBarPopoverView: View {
     private var languageSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader(model.localized(.languages), icon: "globe")
-            SettingsControlRow(label: model.localized(.defaultInputLanguage)) {
+            SettingsControlRow(label: model.localized(
+                model.subtitleTask == .transcribe ? .captionLanguage : .defaultInputLanguage
+            )) {
                 CommonLanguageMenuPicker(
                     interfaceLanguageID: model.resolvedInterfaceLanguageID,
                     options: model.speechLanguageOptions,
@@ -119,13 +128,15 @@ struct StatusBarPopoverView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            SettingsControlRow(label: model.localized(.defaultSubtitleLanguage)) {
-                CommonLanguageMenuPicker(
-                    interfaceLanguageID: model.resolvedInterfaceLanguageID,
-                    options: model.translationLanguageOptions,
-                    selection: model.outputLanguageSelectionBinding
-                )
-                .disabled(model.isLanguagePairLocked)
+            if model.subtitleTask == .translate {
+                SettingsControlRow(label: model.localized(.defaultSubtitleLanguage)) {
+                    CommonLanguageMenuPicker(
+                        interfaceLanguageID: model.resolvedInterfaceLanguageID,
+                        options: model.translationLanguageOptions,
+                        selection: model.outputLanguageSelectionBinding
+                    )
+                    .disabled(model.isLanguagePairLocked)
+                }
             }
             SettingsControlRow(label: model.localized(.modeShort)) {
                 SubtitleModeMenuPicker(
@@ -134,11 +145,13 @@ struct StatusBarPopoverView: View {
                     selection: model.subtitleModeSelectionBinding
                 )
             }
-            SettingsControlRow(label: model.localized(.displayShort)) {
-                SubtitleDisplayModeMenuPicker(
-                    interfaceLanguageID: model.resolvedInterfaceLanguageID,
-                    selection: model.subtitleDisplayModeSelectionBinding
-                )
+            if model.subtitleTask == .translate {
+                SettingsControlRow(label: model.localized(.displayShort)) {
+                    SubtitleDisplayModeMenuPicker(
+                        interfaceLanguageID: model.resolvedInterfaceLanguageID,
+                        selection: model.subtitleDisplayModeSelectionBinding
+                    )
+                }
             }
             LanguageResourcesFooter(model: model)
         }
@@ -194,11 +207,14 @@ struct StatusBarPopoverView: View {
                     value: translatedFontBinding, in: 8 ... 34,
                     display: "\(Int(model.overlayStyle.translatedFontSize.rounded()))pt"
                 )
-                compactSlider(
-                    label: model.localized(.sourceSize),
-                    value: sourceFontBinding, in: 5 ... 28,
-                    display: "\(Int(model.overlayStyle.sourceFontSize.rounded()))pt"
-                )
+                // The source line only has its own size when it sits under a translation.
+                if model.showsOriginalSubtitle && model.showsTranslatedSubtitle {
+                    compactSlider(
+                        label: model.localized(.sourceSize),
+                        value: sourceFontBinding, in: 5 ... 28,
+                        display: "\(Int(model.overlayStyle.sourceFontSize.rounded()))pt"
+                    )
+                }
             }
         }
     }

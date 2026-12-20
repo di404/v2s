@@ -126,6 +126,11 @@ final class AppModel: ObservableObject {
 
     @Published var inputLanguageID: String {
         didSet {
+            if subtitleTask == .transcribe, outputLanguageID != inputLanguageID {
+                // Captions-only never translates: the subtitle language follows
+                // the spoken language. Assigning re-enters persistence below.
+                outputLanguageID = inputLanguageID
+            }
             persistSettings()
             syncOverlayPreviewIfNeeded()
             if isRefreshingLanguageCatalogs == false {
@@ -203,6 +208,11 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Whether sessions translate or only caption the spoken language. Change it
+    /// with `setSubtitleTask(_:)` so each task keeps its own language settings.
+    @Published private(set) var subtitleTask: SubtitleTask
+    private var subtitleTaskProfiles: [SubtitleTask: SubtitleTaskProfile]
+
     init(
         settingsStore: SettingsStore,
         sourceCatalogService: SourceCatalogService
@@ -230,6 +240,13 @@ final class AppModel: ObservableObject {
         self.subtitleMode = settings.subtitleMode
         self.subtitleDisplayMode = settings.subtitleDisplayMode
         self.glossary = settings.glossary
+        self.subtitleTask = settings.subtitleTask
+        self.subtitleTaskProfiles = settings.subtitleTaskProfiles
+        if settings.subtitleTask == .transcribe {
+            self.outputLanguageID = settings.inputLanguageID
+            self.subtitleDisplayMode = .originalOnly
+            self.sourceOutputLanguageOverrides = [:]
+        }
         self.translationHostConfiguration = nil
         AppLocalization.updateEmbeddedBundleLocalizationLanguageID(self.interfaceLanguageID)
 
@@ -333,7 +350,46 @@ final class AppModel: ObservableObject {
     }
 
     func outputLanguageIDForSource(_ source: InputSource) -> String {
-        sourceOutputLanguageOverrides[source.id] ?? outputLanguageID
+        if subtitleTask == .transcribe {
+            return languageID(for: source)
+        }
+        return sourceOutputLanguageOverrides[source.id] ?? outputLanguageID
+    }
+
+    private var currentSubtitleTaskProfile: SubtitleTaskProfile {
+        SubtitleTaskProfile(
+            inputLanguageID: inputLanguageID,
+            outputLanguageID: outputLanguageID,
+            subtitleDisplayMode: subtitleDisplayMode,
+            sourceLanguageOverrides: sourceLanguageOverrides,
+            sourceOutputLanguageOverrides: sourceOutputLanguageOverrides
+        )
+    }
+
+    /// Switches between translating and captions-only, saving the current
+    /// language settings for the task being left and restoring the ones last
+    /// used for the task being entered.
+    func setSubtitleTask(_ task: SubtitleTask) {
+        guard task != subtitleTask, isLanguagePairLocked == false else { return }
+
+        let leaving = currentSubtitleTaskProfile
+        subtitleTaskProfiles[subtitleTask] = leaving
+
+        let restored = subtitleTaskProfiles[task] ?? {
+            switch task {
+            case .transcribe: return .defaultTranscribe(from: leaving)
+            case .translate: return .defaultTranslate(from: leaving)
+            }
+        }()
+        let profile = restored.normalized(for: task)
+
+        subtitleTask = task
+        sourceOutputLanguageOverrides = profile.sourceOutputLanguageOverrides
+        sourceLanguageOverrides = profile.sourceLanguageOverrides
+        subtitleDisplayMode = profile.subtitleDisplayMode
+        outputLanguageID = profile.outputLanguageID
+        inputLanguageID = supportedSpeechInputLanguageID(profile.inputLanguageID)
+        persistSettings()
     }
 
     func outputLanguageOverrideID(for source: InputSource) -> String? {
@@ -890,7 +946,9 @@ final class AppModel: ObservableObject {
             overlayStyle: overlayStyle,
             subtitleMode: subtitleMode,
             subtitleDisplayMode: subtitleDisplayMode,
-            glossary: glossary
+            glossary: glossary,
+            subtitleTask: subtitleTask,
+            subtitleTaskProfiles: subtitleTaskProfiles
         )
 
         settingsStore.save(settings)
@@ -984,7 +1042,9 @@ final class AppModel: ObservableObject {
                 sourceOutputLanguageOverrides = sourceOutputLanguageOverrides.filter {
                     supportedIDs.contains($0.value)
                 }
-                if supportedIDs.contains(outputLanguageID) == false {
+                // Captions-only keeps output equal to the spoken language, which
+                // need not be a translation language at all.
+                if subtitleTask == .translate, supportedIDs.contains(outputLanguageID) == false {
                     outputLanguageID = resolvedTranslationOptions.first(where: { $0.id == "en" })?.id
                         ?? resolvedTranslationOptions[0].id
                 }

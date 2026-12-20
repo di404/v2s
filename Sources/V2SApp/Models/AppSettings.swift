@@ -12,6 +12,10 @@ struct AppSettings: Codable {
     var subtitleMode: SubtitleMode
     var subtitleDisplayMode: SubtitleDisplayMode
     var glossary: [String: String]
+    var subtitleTask: SubtitleTask
+    /// Last-used language settings per task. The active task's values live in the
+    /// top-level fields; this keeps the other task's ready for switching back.
+    var subtitleTaskProfiles: [SubtitleTask: SubtitleTaskProfile]
 
     static let `default` = AppSettings(
         selectedSourceID: nil,
@@ -24,7 +28,9 @@ struct AppSettings: Codable {
         overlayStyle: .default,
         subtitleMode: .balanced,
         subtitleDisplayMode: .both,
-        glossary: [:]
+        glossary: [:],
+        subtitleTask: .translate,
+        subtitleTaskProfiles: [:]
     )
 
     // Custom decoder so existing settings files load cleanly as new fields are added.
@@ -51,6 +57,10 @@ struct AppSettings: Codable {
             ?? AppSettings.default.subtitleDisplayMode
         glossary = (try? c.decodeIfPresent([String: String].self, forKey: .glossary))
             ?? AppSettings.default.glossary
+        subtitleTask = (try? c.decodeIfPresent(SubtitleTask.self, forKey: .subtitleTask))
+            ?? AppSettings.default.subtitleTask
+        subtitleTaskProfiles = (try? c.decodeIfPresent([SubtitleTask: SubtitleTaskProfile].self, forKey: .subtitleTaskProfiles))
+            ?? AppSettings.default.subtitleTaskProfiles
     }
 
     init(
@@ -64,7 +74,9 @@ struct AppSettings: Codable {
         overlayStyle: OverlayStyle,
         subtitleMode: SubtitleMode,
         subtitleDisplayMode: SubtitleDisplayMode,
-        glossary: [String: String]
+        glossary: [String: String],
+        subtitleTask: SubtitleTask = .translate,
+        subtitleTaskProfiles: [SubtitleTask: SubtitleTaskProfile] = [:]
     ) {
         self.selectedSourceID = selectedSourceID
         self.selectedSourceIDs = selectedSourceIDs
@@ -77,5 +89,7 @@ struct AppSettings: Codable {
         self.subtitleMode     = subtitleMode
         self.subtitleDisplayMode = subtitleDisplayMode
         self.glossary         = glossary
+        self.subtitleTask     = subtitleTask
+        self.subtitleTaskProfiles = subtitleTaskProfiles
     }
 }

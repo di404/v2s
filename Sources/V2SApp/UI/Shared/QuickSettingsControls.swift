@@ -331,6 +331,21 @@ struct SubtitleModeMenuPicker: View {
     }
 }
 
+struct SubtitleTaskPicker: View {
+    let interfaceLanguageID: String
+    @Binding var selection: SubtitleTask
+
+    var body: some View {
+        Picker("", selection: $selection) {
+            ForEach(SubtitleTask.allCases, id: \.self) { task in
+                Text(task.displayName(in: interfaceLanguageID)).tag(task)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+}
+
 struct SubtitleDisplayModeMenuPicker: View {
     let interfaceLanguageID: String
     @Binding var selection: SubtitleDisplayMode
@@ -417,6 +432,13 @@ extension AppModel {
         Binding(
             get: { self.subtitleMode },
             set: { self.subtitleMode = $0 }
+        )
+    }
+
+    var subtitleTaskSelectionBinding: Binding<SubtitleTask> {
+        Binding(
+            get: { self.subtitleTask },
+            set: { self.setSubtitleTask($0) }
         )
     }
 
